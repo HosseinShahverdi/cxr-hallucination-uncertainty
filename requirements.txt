@@ -1,0 +1,13 @@
+numpy
+pandas
+scipy
+scikit-learn
+sentence-transformers
+transformers
+accelerate
+bitsandbytes
+torch
+Pillow
+matplotlib
+redivis
+huggingface_hub
