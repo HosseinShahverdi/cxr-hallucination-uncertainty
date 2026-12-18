@@ -108,3 +108,46 @@ def correlate_with_errors(scores, errors, covariates):
             )
         )
     return pd.DataFrame(rows).set_index("measure").sort_values("adjusted_r")
+
+
+def run_similarity_analysis(results, pred, meta, keys, cb, min_words=5):
+    """Full Section 8 analysis: similarity to radiologist findings vs number of errors.
+    Returns (correlation table, per-case scores DataFrame)."""
+    from .common import EVAL, IDX
+    from .data import findings_text
+    from .labels import label_text
+
+    refs = {k: findings_text(meta, k) for k in keys}
+    sample = [k for k in keys if refs[k] and len(refs[k].split()) >= min_words]
+    gt_f = {k: label_text(cb, refs[k]) for k in sample}  # GT from findings only
+    n_s = len(pred[sample[0]])
+    errors = pd.Series(
+        {
+            k: np.mean(
+                [
+                    sum(pred[k][s][IDX[l]] != gt_f[k][IDX[l]] for l in EVAL)
+                    for s in range(n_s)
+                ]
+            )
+            for k in sample
+        }
+    )
+    cov = pd.DataFrame(
+        {
+            "n_findings": [sum(gt_f[k][IDX[l]] for l in EVAL) for k in sample],
+            "ref_length": [len(refs[k].split()) for k in sample],
+        },
+        index=sample,
+    )
+    scores = pd.concat(
+        [
+            lexical_scores(results, refs, sample),
+            embedding_scores(results, refs, sample),
+            cross_encoder_scores(results, refs, sample),
+        ],
+        axis=1,
+    )
+    scores["errors"] = errors
+    table = correlate_with_errors(scores.drop(columns="errors"), errors, cov)
+    print(f"cases with a findings section: {len(sample)}")
+    return table, scores
