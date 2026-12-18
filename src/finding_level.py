@@ -228,3 +228,12 @@ def ablation(calls):
             )
         rows.append(row)
     return pd.DataFrame(rows).set_index("subset").T
+
+
+def run_finding_level(
+    results, pred, gt, keys, cb, sent_cache="/kaggle/working/sentence_labels.json"
+):
+    check_classification_mode(cb)
+    sent = label_sentences(cb, results, keys, cache=sent_cache)
+    calls = score_consistency(build_calls(sent, pred, gt, keys))
+    return evaluate(calls), calls
