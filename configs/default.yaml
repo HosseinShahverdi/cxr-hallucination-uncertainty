@@ -1,0 +1,17 @@
+paths:
+  data_dir: data
+  checkpoint_dir: checkpoints
+  results_dir: results
+
+seeds:
+  - 42
+
+sampling:
+  num_samples: 5
+  temperature: 0.7
+  top_p: 0.9
+
+generation:
+  devices:
+    - 0
+    - 1
