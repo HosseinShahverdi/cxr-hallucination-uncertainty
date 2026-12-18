@@ -1,1 +1,18 @@
-# Add project dependencies here
+torch
+transformers==4.51.3
+accelerate
+sentencepiece
+protobuf
+Pillow
+numpy
+pandas
+scipy
+scikit-learn
+pyyaml
+tqdm
+redivis
+huggingface_hub
+f1chexbert
+sentence-transformers
+sacrebleu
+rouge-score
