@@ -1,28 +1,21 @@
-# CheXpert Plus is under a Stanford research use agreement: never commit data,
-# reports, images, or anything derived verbatim from report text.
+# CheXpert Plus data: research use agreement, never commit
 data/
-checkpoints/
-*.csv
-*.json
-*.jsonl
 *.png
 *.jpg
-*.jpeg
 *.dcm
-*.zip
-pilot_images/
-ec_images/
-ec_failure_cases/
+*.csv
+!results/*.csv
 
-# secrets / tokens
-.env
-*.token
+# generated outputs / checkpoints
+*.json
+!configs/*.json
+checkpoints/
+*.pt
+*.safetensors
 
 # python / notebooks
 __pycache__/
-.ipynb_checkpoints/
 *.pyc
+.ipynb_checkpoints/
+.env
 .venv/
-
-results/*
-!results/.gitkeep
