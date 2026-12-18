@@ -175,16 +175,16 @@ def evaluate(calls, n_boot=1000, seed=0):
         row = {"subset": name, "n_calls": len(sub), "error_rate": 1 - y.mean()}
         for label, (col, sign) in SCORES.items():
             row[label] = _auc(y, sign * sub[col].values)
-        base = _oof(sub[["agree"]].values, y, g)
+        base = sub["agree"].values.astype(float)  # agreement needs no fitting
         comb = _oof(sub[COMBINED].values, y, g)
-        row["baseline (CV)"], row["combined (CV)"] = _auc(y, base), _auc(y, comb)
+        row["baseline"], row["combined (CV)"] = _auc(y, base), _auc(y, comb)
         idx = sub.groupby("case").indices
         cases = np.array(list(idx))
         d = []
         for _ in range(n_boot):
             ii = np.concatenate([idx[c] for c in rng.choice(cases, len(cases))])
             d.append(_auc(y[ii], comb[ii]) - _auc(y[ii], base[ii]))
-        row["gain"] = row["combined (CV)"] - row["baseline (CV)"]
+        row["gain"] = row["combined (CV)"] - row["baseline"]
         row["gain_lo"], row["gain_hi"] = np.nanpercentile(d, [2.5, 97.5])
 
         out.append(row)
