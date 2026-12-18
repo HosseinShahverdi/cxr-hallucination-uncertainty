@@ -153,6 +153,7 @@ def _auc(y, s):
 
 
 def _oof(X, y, groups, n_splits=5):
+    """Out-of-fold probabilities; folds grouped by image."""
     p = np.zeros(len(y))
     for tr, te in GroupKFold(n_splits).split(X, y, groups):
         m = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(
@@ -162,39 +163,68 @@ def _oof(X, y, groups, n_splits=5):
     return p
 
 
-def evaluate(calls, n_boot=1000, seed=0):
-    rng = np.random.default_rng(seed)
-    out = []
-    for name, sub in (
+def _subsets(calls):
+    return (
         ("all calls", calls),
         ("mentioned by >= 2 samples", calls[calls.n_mention >= 2]),
-    ):
+    )
 
-        sub = sub.reset_index(drop=True)
-        y, g = sub["correct"].values, sub["case"].values
+
+def _prep(sub):
+    sub = sub.reset_index(drop=True)
+    L = pd.get_dummies(sub["label"]).astype(float).values  # label identity
+    X = lambda cols: np.column_stack([sub[cols].values, L])
+    return sub, sub["correct"].values, sub["case"].values, X
+
+
+def _boot_gain(sub, y, base, comb, n_boot, rng):
+    """95% CI of AUROC(comb) - AUROC(base), resampling images."""
+    idx = sub.groupby("case").indices
+    cases = np.array(list(idx))
+    d = []
+    for _ in range(n_boot):
+        ii = np.concatenate([idx[c] for c in rng.choice(cases, len(cases))])
+        d.append(_auc(y[ii], comb[ii]) - _auc(y[ii], base[ii]))
+
+    return np.nanpercentile(d, [2.5, 97.5])
+
+
+def evaluate(calls, n_boot=1000, seed=0):
+    """Main table. Honest baseline = voting + label identity (some findings are simply
+    more error-prone); the claim is the gain of finding-level scores over it."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for name, sub in _subsets(calls):
+        sub, y, g, X = _prep(sub)
         row = {"subset": name, "n_calls": len(sub), "error_rate": 1 - y.mean()}
         for label, (col, sign) in SCORES.items():
             row[label] = _auc(y, sign * sub[col].values)
-        base = sub["agree"].values.astype(float)  # agreement needs no fitting
-        comb = _oof(sub[COMBINED].values, y, g)
-        row["baseline"], row["combined (CV)"] = _auc(y, base), _auc(y, comb)
-        idx = sub.groupby("case").indices
-        cases = np.array(list(idx))
-        d = []
-        for _ in range(n_boot):
-            ii = np.concatenate([idx[c] for c in rng.choice(cases, len(cases))])
-            d.append(_auc(y[ii], comb[ii]) - _auc(y[ii], base[ii]))
-        row["gain"] = row["combined (CV)"] - row["baseline"]
-        row["gain_lo"], row["gain_hi"] = np.nanpercentile(d, [2.5, 97.5])
+        base_l = _oof(X(["agree"]), y, g)
+        comb_l = _oof(X(COMBINED), y, g)
+        row["voting"] = _auc(y, sub["agree"].values.astype(float))
 
+        row["combined, no label (CV)"] = _auc(y, _oof(sub[COMBINED].values, y, g))
+        row["voting + label (CV)"] = _auc(y, base_l)
+        row["combined + label (CV)"] = _auc(y, comb_l)
+        row["gain"] = row["combined + label (CV)"] - row["voting + label (CV)"]
+        row["gain_lo"], row["gain_hi"] = _boot_gain(sub, y, base_l, comb_l, n_boot, rng)
         out.append(row)
     return pd.DataFrame(out).set_index("subset").T
 
 
-def run_finding_level(
-    results, pred, gt, keys, cb, sent_cache="/kaggle/working/sentence_labels.json"
-):
-    check_classification_mode(cb)
-    sent = label_sentences(cb, results, keys, cache=sent_cache)
-    calls = score_consistency(build_calls(sent, pred, gt, keys))
-    return evaluate(calls), calls
+def ablation(calls):
+    """Which scores carry the gain: add one to voting + label, or drop one from the full model."""
+    rows = []
+    for name, sub in _subsets(calls):
+        sub, y, g, X = _prep(sub)
+        row = {"subset": name, "voting + label": _auc(y, _oof(X(["agree"]), y, g))}
+        for f in COMBINED[1:]:
+
+            row[f"voting + label + {f}"] = _auc(y, _oof(X(["agree", f]), y, g))
+        row["all + label"] = _auc(y, _oof(X(COMBINED), y, g))
+        for f in COMBINED[1:]:
+            row[f"all + label - {f}"] = _auc(
+                y, _oof(X([c for c in COMBINED if c != f]), y, g)
+            )
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("subset").T
