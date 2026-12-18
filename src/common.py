@@ -23,6 +23,21 @@ LABELS = [
     "No Finding",
 ]
 
+IDX = {l: i for i, l in enumerate(LABELS)}
+
+# 8 labels used for evaluation, and the standard 5 for F1-5
+EVAL = [
+    "Atelectasis",
+    "Cardiomegaly",
+    "Consolidation",
+    "Edema",
+    "Pleural Effusion",
+    "Pneumothorax",
+    "Pneumonia",
+    "Lung Opacity",
+]
+F5 = ["Atelectasis", "Cardiomegaly", "Consolidation", "Edema", "Pleural Effusion"]
+
 PATHOLOGIES = [l for l in LABELS if l not in ("No Finding", "Support Devices")]
 
 
