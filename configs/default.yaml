@@ -3,16 +3,24 @@ data:
   redivis_dataset: "chexpert_plus:5yyj"
   meta_table: df_chexpert_plus_240401
   png_table: PNG_train
-  cases_file: cases_v2.csv          # canonical 900-case list, do not rebuild
+  cases_file: cases_v2.csv # canonical 900-case list, do not rebuild
   reports_file: reports_v2.json
   pred_labels_file: chexbert_labels_v2.json
   gt_labels_file: gt_chexbert_findings_impression.json
 
-case_selection:                     # for documentation; see data.build_cases
+case_selection: # for documentation; see data.build_cases
   seed: 42
   per_stratum: 100
   n_random: 300
-  strata: [Atelectasis, Cardiomegaly, Consolidation, Edema, Pleural Effusion, Pneumothorax]
+  strata:
+    [
+      Atelectasis,
+      Cardiomegaly,
+      Consolidation,
+      Edema,
+      Pleural Effusion,
+      Pneumothorax,
+    ]
 
 generation:
   model: google/medgemma-4b-pt
@@ -23,12 +31,16 @@ generation:
   top_p: 0.9
   max_new_tokens: 256
   dtype: bfloat16
+  output: /kaggle/working/reports_v2.json
+  tmp_dir: /kaggle/working
+  n_cases: null
+  n_gpus: null
   time_limit_h: 11.5
 
 labeling:
   chexbert_repo: StanfordAIMI/RRG_scorers
   chexbert_file: chexbert.pth
-  mode: rrg                          # uncertain counted as positive
+  mode: rrg # uncertain counted as positive
 
 eval:
   bootstrap_iters: 1000

@@ -104,22 +104,26 @@ def generate_case(proc, mdl, img, cfg):
     return reports
 
 
-def run_generation(
-    ckpt="/kaggle/working/reports_v2.json", cases=None, cfg=None, n_gpus=None
-):
-    """Generate reports for every case not already in the checkpoint. Resumable."""
+def run_generation(cfg=None, cases=None):
+    """Generate reports for every case not already in the output file. Resumable."""
     cfg = cfg or load_config()
+    g = cfg["generation"]
     cases = cases if cases is not None else load_cases(cfg)
+    if g.get("n_cases"):
+        cases = cases.head(g["n_cases"])
+    ckpt, tmp_dir = g["output"], g["tmp_dir"]
+    os.makedirs(os.path.dirname(ckpt) or ".", exist_ok=True)
+    os.makedirs(tmp_dir, exist_ok=True)
     os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
     png = redivis_dataset(cfg).table(cfg["data"]["png_table"])
-    n_gpus = n_gpus or max(1, torch.cuda.device_count())
-    time_limit = cfg["generation"]["time_limit_h"] * 3600
+    n_gpus = g.get("n_gpus") or max(1, torch.cuda.device_count())
+    time_limit = g["time_limit_h"] * 3600
 
     results = json.load(open(ckpt)) if os.path.exists(ckpt) else {}
     todo = [(k, s) for k, s in cases["stratum"].items() if k not in results]
     print(f"to generate: {len(todo)} | already done: {len(results)} | gpus: {n_gpus}")
 
-    workers = [load_model(g, cfg) for g in range(n_gpus)]
+    workers = [load_model(i, cfg) for i in range(n_gpus)]
     lock, failures, t0 = threading.Lock(), [], time.time()
 
     def save():
@@ -134,7 +138,7 @@ def run_generation(
             if time.time() - t0 > time_limit:
                 return
             try:
-                with temp_image(png, key) as path:
+                with temp_image(png, key, tmp_dir=tmp_dir) as path:
                     img = Image.open(path).convert("RGB")
                 reps = generate_case(proc, mdl, img, cfg)
                 with lock:
@@ -147,8 +151,8 @@ def run_generation(
                     return
 
     threads = [
-        threading.Thread(target=worker, args=(g, todo[g::n_gpus]))
-        for g in range(n_gpus)
+        threading.Thread(target=worker, args=(i, todo[i::n_gpus]))
+        for i in range(n_gpus)
     ]
     for t in threads:
         t.start()
@@ -161,8 +165,17 @@ def run_generation(
 if __name__ == "__main__":
     import argparse
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--ckpt", default="/kaggle/working/reports_v2.json")
+    ap = argparse.ArgumentParser(description="Generate N sampled reports per image.")
     ap.add_argument("--config", default=None)
+    ap.add_argument("--output")
+    ap.add_argument("--tmp-dir")
+    ap.add_argument("--n-cases", type=int)
+    ap.add_argument("--n-gpus", type=int)
+    ap.add_argument("--time-limit-h", type=float)
     a = ap.parse_args()
-    run_generation(a.ckpt, cfg=load_config(a.config))
+    cfg = load_config(a.config)
+    for k in ("output", "tmp_dir", "n_cases", "n_gpus", "time_limit_h"):
+        v = getattr(a, k)
+        if v is not None:
+            cfg["generation"][k] = v
+    run_generation(cfg)
