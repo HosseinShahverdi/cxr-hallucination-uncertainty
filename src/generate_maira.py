@@ -34,14 +34,13 @@ def generate_case(proc, mdl, img, g):
     inp = {k: v.to(mdl.device, torch.bfloat16) if torch.is_floating_point(v) else v.to(mdl.device)
            for k, v in inp.items()}
     n = inp["input_ids"].shape[-1]
-    reports = []
-    for seed in g["seeds"][:g["n_samples"]]:
-        torch.manual_seed(seed)
-        with torch.inference_mode():
-            out = mdl.generate(**inp, max_new_tokens=300, use_cache=True, do_sample=True,
-                               temperature=g["temperature"], top_p=g["top_p"])
-        text = proc.decode(out[0][n:], skip_special_tokens=True).lstrip()
-        reports.append(proc.convert_output_to_plaintext_or_grounded_sequence(text))
+    torch.manual_seed(g["seeds"][0])
+    with torch.inference_mode():               # all samples in one batch, drawn independently
+        out = mdl.generate(**inp, max_new_tokens=300, use_cache=True, do_sample=True,
+                           temperature=g["temperature"], top_p=g["top_p"],
+                           num_return_sequences=g["n_samples"])
+    reports = [proc.convert_output_to_plaintext_or_grounded_sequence(
+                   proc.decode(o[n:], skip_special_tokens=True).lstrip()) for o in out]
     return reports
 
 
