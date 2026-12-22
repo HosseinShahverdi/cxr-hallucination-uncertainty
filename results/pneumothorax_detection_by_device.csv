@@ -1,0 +1,5 @@
+group,cases,detected,detection_rate
+chest tube,38,30,0.7894736842105263
+chest tube removed,8,3,0.375
+no device,13,3,0.23076923076923078
+other device,25,13,0.52
