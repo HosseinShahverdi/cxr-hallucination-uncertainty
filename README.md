@@ -20,19 +20,25 @@ because its labels do not match their own images.
 
 ## Results
 
-**1. Stable errors.** All five samples agree, and they are wrong:
+**1. Stable errors.** Sometimes all five samples agree on something the radiologist's report
+does not support. For unanimous "present" calls, we separate findings the radiologist explicitly
+ruled out from findings the report never mentions:
 
-| Unanimous call | Wrong / calls | Error rate [95% CI] |
-|---|---|---|
-| Atelectasis present | 93 / 170 | 0.55 [0.47, 0.62] |
-| Pneumothorax present | 34 / 63 | 0.54 [0.41, 0.67] |
-| Lung Opacity absent | 81 / 208 | 0.39 [0.32, 0.46] |
-| Pleural Effusion present | 60 / 321 | 0.19 [0.15, 0.23] |
-| Consolidation absent | 78 / 435 | 0.18 [0.14, 0.22] |
-| Edema absent | 82 / 471 | 0.17 [0.14, 0.21] |
+| Unanimous "present" call | Calls | Stated in report | Ruled out | Not mentioned |
+|---|---|---|---|---|
+| Pneumothorax | 63 | 29 | **20 (32%)** | 14 |
+| Atelectasis | 170 | 77 | 0 | **93 (55%)** |
+| Pleural Effusion | 321 | 261 | 5 (2%) | 55 (17%) |
 
+Pneumothorax gives the clearest stable hallucinations: 0.32 [0.21, 0.45] of unanimous calls
+contradict the report. The Atelectasis calls are unsupported, not contradicted: none of the 93
+reports names it, and 66 use related wording such as "opacity".
 
-All findings: `results/confident_errors.csv`.
+In the other direction, unanimous "absent" calls miss a finding the radiologist reported for
+Lung Opacity (81 / 208, 0.39 [0.32, 0.46]), Consolidation (78 / 435, 0.18 [0.14, 0.22]) and
+Edema (82 / 471, 0.17 [0.14, 0.21]).
+
+All findings: `results/unanimous_present_vs_reference.csv`, `results/confident_errors.csv`.
 
 **2. Rejecting unreliable calls.** Per finding, calls are kept only if their error rate is
 certified below a target (Learn-then-Test, 90% confidence, 200 random image-level splits):
@@ -80,6 +86,7 @@ so some "errors" may be labeler errors or findings the radiologist did not menti
 | `src/similarity.py` | whole-report similarity vs errors |
 | `src/finding_level.py` | finding-level consistency scores and ablation |
 | `src/selective.py` | stable errors, reject step, direction check |
+| `src/reference_check.py` | ruled out vs not mentioned in the radiologist's report |
 | `src/results.py` | save summary tables to `results/` and push |
 
 | `notebooks/kaggle_runner.ipynb` | generation to finding-level scores on Kaggle |
