@@ -1,0 +1,9 @@
+report,group,cases,medgemma,maira2,medgemma_all5,maira2_all5,medgemma_rate,maira2_rate
+ruled out,chest tube,39,26,12,13,3,0.6666666666666666,0.3076923076923077
+ruled out,chest tube removed,11,5,1,1,1,0.45454545454545453,0.09090909090909091
+ruled out,no device,103,10,0,2,0,0.0970873786407767,0.0
+ruled out,other device,132,7,2,4,0,0.05303030303030303,0.015151515151515152
+stated,chest tube,38,30,17,21,9,0.7894736842105263,0.4473684210526316
+stated,chest tube removed,8,3,2,2,0,0.375,0.25
+stated,no device,13,3,1,1,1,0.23076923076923078,0.07692307692307693
+stated,other device,25,13,4,5,1,0.52,0.16
