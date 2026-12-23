@@ -17,12 +17,12 @@ MODEL = "microsoft/maira-2"
 
 
 def load_maira():
-    """bf16 weights are ~14 GB, so the model is split over two T4s."""
+    """~14 GB of weights, split over two T4s. fp16: T4s have no native bf16 (4-5x slower)."""
     from transformers import AutoModelForCausalLM, AutoProcessor
     os.environ["HF_TOKEN"] = get_secret("HF_TOKEN")   # AutoProcessor drops token= for gated repos (4.51)
     proc = AutoProcessor.from_pretrained(MODEL, trust_remote_code=True)
     mdl = AutoModelForCausalLM.from_pretrained(MODEL, trust_remote_code=True,
-                                               torch_dtype=torch.bfloat16, device_map="auto",
+                                               torch_dtype=torch.float16, device_map="auto",
                                                max_memory={0: "9GiB", 1: "9GiB"}).eval()
     assert hasattr(proc, "format_and_preprocess_reporting_input"), "wrong processor loaded"
     return proc, mdl
@@ -44,7 +44,7 @@ def generate_case(proc, mdl, img, g):
     inp = proc.format_and_preprocess_reporting_input(
         current_frontal=img, current_lateral=None, prior_frontal=None, indication=None,
         technique=None, comparison=None, prior_report=None, return_tensors="pt", get_grounding=False)
-    inp = {k: v.to(mdl.device, torch.bfloat16) if torch.is_floating_point(v) else v.to(mdl.device)
+    inp = {k: v.to(mdl.device, mdl.dtype) if torch.is_floating_point(v) else v.to(mdl.device)
            for k, v in inp.items()}
     try:
 
@@ -57,7 +57,7 @@ def generate_case(proc, mdl, img, g):
 
 
 def run(keys, proc, mdl, out_path="/kaggle/working/reports_maira2.json", tmp_dir="/tmp",
-        time_limit_h=11, ahead=8, workers=4):
+        time_limit_h=11, ahead=16, workers=8):
     """Resumable: skips cases already in out_path. Images are downloaded ahead in threads."""
     cfg = load_config()
     png = redivis_dataset(cfg).table(cfg["data"]["png_table"])
